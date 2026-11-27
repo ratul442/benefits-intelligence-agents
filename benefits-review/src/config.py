@@ -5,7 +5,9 @@ No model names or tunables are hardcoded here.
 """
 
 import os
+from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
@@ -21,6 +23,7 @@ class Settings(BaseSettings):
 
     # Agent behaviour (defaults for hosted; overridden by .env locally)
     max_concurrent_topics: int = 9
+    max_datapoints_per_batch: int = Field(default=15, ge=1, le=50)
     llm_temperature: float = 0.0
     llm_max_tokens: int = 16384
     llm_seed: int | None = None  # NOT supported by Responses API (400 error); retained for audit/future use
@@ -29,7 +32,17 @@ class Settings(BaseSettings):
     enable_semantic_audit: bool = False
     semantic_audit_model: str = ""
     semantic_audit_max_tokens: int = 16384
+    semantic_audit_reasoning_effort: str = "low"
+    enable_fact_inventory: bool = False
+    fact_inventory_model: str = ""
+    fact_inventory_max_tokens: int = 16384
+    enable_targeted_semantic_audit: bool = False
+    catalog_mode: Literal["standard", "simplified"] = "standard"
+    catalog_path: str = ""
     catalog_version: str = ""
+    validation_failure_policy: Literal["review", "strict"] = "review"
+    model_pricing_json: dict[str, dict[str, float]] = Field(default_factory=dict)
+    pricing_source: str = ""
 
     # Deployment traceability
     # Note: The platform injects FOUNDRY_AGENT_VERSION (not AGENT_VERSION),
@@ -59,7 +72,7 @@ class Settings(BaseSettings):
             )
         if not self.prompt_version:
             self.prompt_version = os.environ.get(
-                "PROMPT_VERSION", "2026-11-extraction-accuracy-v4.1"
+                "PROMPT_VERSION", "2026-11-fact-inventory-v4.3"
             )
 
 

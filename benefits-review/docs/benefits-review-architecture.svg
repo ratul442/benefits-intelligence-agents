@@ -1,0 +1,201 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1240" viewBox="0 0 1800 1240" role="img" aria-labelledby="title desc">
+  <title id="title">Benefits Review Configurable Processing Architecture</title>
+  <desc id="desc">Customer-facing workflow from controlled inputs through AI processing, deterministic assurance, delivery, diagnostics, and offline golden-dataset evaluation.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#17324d" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#17324d" flood-opacity="0.10"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8fa2b2"/>
+    </marker>
+    <style>
+      .title { font: 700 38px Georgia, serif; fill: #17324d; }
+      .subtitle { font: 17px 'Segoe UI', sans-serif; fill: #526579; }
+      .stage-title { font: 700 20px 'Segoe UI', sans-serif; fill: #17324d; }
+      .node-title { font: 700 15px 'Segoe UI', sans-serif; fill: #17324d; }
+      .node-copy { font: 12px 'Segoe UI', sans-serif; fill: #526579; }
+      .small-label { font: 700 10px 'Segoe UI', sans-serif; fill: #7652a8; }
+      .control-title { font: 700 19px 'Segoe UI', sans-serif; fill: #17324d; }
+      .control-copy { font: 600 13px 'Segoe UI', sans-serif; fill: #17324d; }
+      .footer-title { font: 700 17px 'Segoe UI', sans-serif; fill: #17324d; }
+      .footer-copy { font: 13px 'Segoe UI', sans-serif; fill: #526579; }
+      .detail-title { font: 700 19px 'Segoe UI', sans-serif; fill: #17324d; }
+      .detail-heading { font: 700 14px 'Segoe UI', sans-serif; fill: #17324d; }
+      .detail-copy { font: 12px 'Segoe UI', sans-serif; fill: #526579; }
+      .stage { fill: #ffffff; fill-opacity: 0.9; stroke: #c7d1da; stroke-width: 1.5; filter: url(#shadow); }
+      .input { fill: #e9f2ff; stroke: #2563a6; stroke-width: 1.5; }
+      .process { fill: #e8f7ef; stroke: #238253; stroke-width: 1.5; }
+      .assure { fill: #f3ecff; stroke: #7652a8; stroke-width: 1.5; }
+      .delivery { fill: #e9f7f8; stroke: #287b83; stroke-width: 1.5; }
+      .decision { fill: #fff3d8; stroke: #b7791f; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #8fa2b2; stroke-width: 2.5; marker-end: url(#arrow); }
+      .down { fill: none; stroke: #9cadbc; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1800" height="1240" fill="#f5f8fa"/>
+  <rect width="1800" height="1240" fill="url(#grid)"/>
+
+  <text x="48" y="62" class="title">Benefits Review: Configurable Processing Architecture</text>
+  <text x="48" y="92" class="subtitle">A controlled, evidence-based workflow for model comparison, operational tuning, and team ownership</text>
+
+  <g transform="translate(48 120)">
+    <rect width="1704" height="90" rx="7" fill="#fff0eb" stroke="#b95335" stroke-width="2" filter="url(#shadow)"/>
+    <text x="22" y="35" class="control-title">Runtime control plane</text>
+    <text x="22" y="59" class="node-copy">Environment-driven; no source changes</text>
+    <line x1="260" y1="16" x2="260" y2="74" stroke="#b95335" stroke-opacity="0.35"/>
+    <line x1="500" y1="16" x2="500" y2="74" stroke="#b95335" stroke-opacity="0.35"/>
+    <line x1="740" y1="16" x2="740" y2="74" stroke="#b95335" stroke-opacity="0.35"/>
+    <line x1="980" y1="16" x2="980" y2="74" stroke="#b95335" stroke-opacity="0.35"/>
+    <line x1="1220" y1="16" x2="1220" y2="74" stroke="#b95335" stroke-opacity="0.35"/>
+    <line x1="1460" y1="16" x2="1460" y2="74" stroke="#b95335" stroke-opacity="0.35"/>
+    <text x="280" y="37" class="control-copy"><tspan x="280">Extraction model</tspan><tspan x="280" dy="18">and reasoning</tspan></text>
+    <text x="520" y="37" class="control-copy"><tspan x="520">Standard or Simplified</tspan><tspan x="520" dy="18">datapoint prompts</tspan></text>
+    <text x="760" y="37" class="control-copy"><tspan x="760">Batch size and</tspan><tspan x="760" dy="18">parallelism</tspan></text>
+    <text x="1000" y="37" class="control-copy"><tspan x="1000">Optional audit model</tspan><tspan x="1000" dy="18">and reasoning</tspan></text>
+    <text x="1240" y="37" class="control-copy"><tspan x="1240">Validation</tspan><tspan x="1240" dy="18">policy</tspan></text>
+    <text x="1480" y="37" class="control-copy"><tspan x="1480">Pricing and</tspan><tspan x="1480" dy="18">traceability</tspan></text>
+  </g>
+  <path d="M 900 212 L 900 242" stroke="#b95335" stroke-width="2" stroke-dasharray="6 5"/>
+
+  <rect x="48" y="250" width="335" height="555" rx="7" class="stage"/>
+  <circle cx="78" cy="282" r="16" fill="#2563a6"/><text x="78" y="288" text-anchor="middle" font-family="Segoe UI" font-size="15" font-weight="700" fill="#fff">1</text>
+  <text x="105" y="289" class="stage-title">Controlled inputs</text>
+  <g>
+    <rect x="68" y="315" width="295" height="76" rx="6" class="input"/>
+    <text x="84" y="342" class="node-title">Company profile</text>
+    <text x="84" y="364" class="node-copy"><tspan x="84">Complete source evidence grouped</tspan><tspan x="84" dy="17">by benefit topic</tspan></text>
+    <path d="M 215 392 L 215 410" class="down"/>
+    <rect x="68" y="416" width="295" height="76" rx="6" class="input"/>
+    <text x="84" y="443" class="node-title">Market profile</text>
+    <text x="84" y="465" class="node-copy"><tspan x="84">Complete benchmark evidence grouped</tspan><tspan x="84" dy="17">by benefit topic</tspan></text>
+    <path d="M 215 493 L 215 511" class="down"/>
+    <rect x="68" y="518" width="140" height="76" rx="6" class="input"/>
+    <text x="84" y="546" class="node-title">GLB V1</text><text x="84" y="570" class="node-copy">Standard prompts</text>
+    <rect x="223" y="518" width="140" height="76" rx="6" class="input"/>
+    <text x="239" y="546" class="node-title">GLB V2</text><text x="239" y="570" class="node-copy">Simplified prompts</text>
+    <path d="M 215 595 L 215 615" class="down"/>
+    <rect x="68" y="622" width="295" height="98" rx="6" class="input"/>
+    <text x="84" y="649" class="node-title">One selected catalog</text>
+    <text x="84" y="672" class="node-copy"><tspan x="84">Authoritative comparison keys, source</tspan><tspan x="84" dy="17">order, prompts, and alignment rules</tspan></text>
+  </g>
+
+  <path d="M 383 528 L 420 528" class="flow"/>
+  <rect x="425" y="250" width="425" height="555" rx="7" class="stage"/>
+  <circle cx="455" cy="282" r="16" fill="#238253"/><text x="455" y="288" text-anchor="middle" font-family="Segoe UI" font-size="15" font-weight="700" fill="#fff">2</text>
+  <text x="482" y="289" class="stage-title">AI processing</text>
+  <g>
+    <rect x="445" y="315" width="385" height="72" rx="6" class="process"/>
+    <text x="461" y="341" class="node-title">Topic slicing</text>
+    <text x="461" y="363" class="node-copy">Complete relevant Company and Market evidence</text>
+    <path d="M 637 388 L 637 402" class="down"/>
+    <rect x="445" y="409" width="385" height="72" rx="6" class="process"/>
+    <text x="461" y="435" class="node-title">Bounded datapoint batches</text>
+    <text x="461" y="457" class="node-copy">Configurable size; 15 datapoints by default</text>
+    <path d="M 637 482 L 637 496" class="down"/>
+    <rect x="445" y="503" width="385" height="76" rx="6" class="process"/>
+    <text x="461" y="529" class="node-title">Parallel extraction</text>
+    <text x="461" y="551" class="node-copy">Configurable model, reasoning, tokens, and concurrency</text>
+    <path d="M 637 580 L 637 594" class="down"/>
+    <rect x="445" y="601" width="385" height="72" rx="6" class="decision"/>
+    <text x="461" y="627" class="node-title">Missing-key check</text>
+    <text x="461" y="649" class="node-copy">Omitted keys receive one bounded retry</text>
+    <path d="M 637 674 L 637 688" class="down"/>
+    <rect x="445" y="695" width="385" height="83" rx="6" class="process" stroke-dasharray="7 4"/>
+    <text x="807" y="712" text-anchor="end" class="small-label">OPTIONAL</text>
+    <text x="461" y="729" class="node-title">Independent semantic audit</text>
+    <text x="461" y="751" class="node-copy">Evidence-backed review using a separate model</text>
+  </g>
+
+  <path d="M 850 528 L 880 528" class="flow"/>
+  <rect x="885" y="250" width="380" height="555" rx="7" class="stage"/>
+  <circle cx="915" cy="282" r="16" fill="#7652a8"/><text x="915" y="288" text-anchor="middle" font-family="Segoe UI" font-size="15" font-weight="700" fill="#fff">3</text>
+  <text x="942" y="289" class="stage-title">Deterministic assurance</text>
+  <g>
+    <rect x="905" y="315" width="340" height="88" rx="6" class="assure"/>
+    <text x="921" y="342" class="node-title">Schema and completeness</text>
+    <text x="921" y="364" class="node-copy"><tspan x="921">Structured output, required fields,</tspan><tspan x="921" dy="17">and catalog-key coverage</tspan></text>
+    <path d="M 1075 404 L 1075 423" class="down"/>
+    <rect x="905" y="430" width="340" height="88" rx="6" class="assure"/>
+    <text x="921" y="457" class="node-title">Alignment rules</text>
+    <text x="921" y="479" class="node-copy"><tspan x="921">Deterministic prevalence, numeric</tspan><tspan x="921" dy="17">comparison, and source tracking</tspan></text>
+    <path d="M 1075 519 L 1075 538" class="down"/>
+    <rect x="905" y="545" width="340" height="96" rx="6" class="assure"/>
+    <text x="921" y="572" class="node-title">Parent-child and format rules</text>
+    <text x="921" y="594" class="node-copy"><tspan x="921">N/A propagation, plan-name suppression,</tspan><tspan x="921" dy="17">and output hygiene</tspan></text>
+    <path d="M 1075 642 L 1075 661" class="down"/>
+    <rect x="905" y="668" width="340" height="90" rx="6" class="decision"/>
+    <text x="921" y="695" class="node-title">Validation policy</text>
+    <text x="921" y="717" class="node-copy"><tspan x="921">Flag rows for review or mark the</tspan><tspan x="921" dy="17">invocation partial in strict mode</tspan></text>
+  </g>
+
+  <path d="M 1265 528 L 1295 528" class="flow"/>
+  <rect x="1300" y="250" width="452" height="555" rx="7" class="stage"/>
+  <circle cx="1330" cy="282" r="16" fill="#287b83"/><text x="1330" y="288" text-anchor="middle" font-family="Segoe UI" font-size="15" font-weight="700" fill="#fff">4</text>
+  <text x="1357" y="289" class="stage-title">Delivery and diagnostics</text>
+  <g>
+    <rect x="1320" y="315" width="412" height="104" rx="6" class="delivery"/>
+    <text x="1336" y="344" class="node-title">Progressive SSE events</text>
+    <text x="1336" y="368" class="node-copy"><tspan x="1336">Status, completed batches, and provisional rows</tspan><tspan x="1336" dy="18">become available while processing continues</tspan></text>
+    <path d="M 1526 420 L 1526 449" class="down"/>
+    <rect x="1320" y="456" width="412" height="112" rx="6" class="delivery"/>
+    <text x="1336" y="485" class="node-title">Authoritative final report</text>
+    <text x="1336" y="509" class="node-copy"><tspan x="1336">All catalog keys returned in source order</tspan><tspan x="1336" dy="18">with validation and review status</tspan></text>
+    <path d="M 1526 569 L 1526 598" class="down"/>
+    <rect x="1320" y="605" width="412" height="125" rx="6" class="delivery"/>
+    <text x="1336" y="634" class="node-title">Execution diagnostics</text>
+    <text x="1336" y="658" class="node-copy"><tspan x="1336">Per-batch timings and tokens, retries, observed</tspan><tspan x="1336" dy="18">concurrency, total latency, and estimated cost</tspan></text>
+  </g>
+
+  <g transform="translate(48 830)">
+    <rect width="820" height="180" rx="7" fill="#ffffff" stroke="#238253" stroke-width="2" filter="url(#shadow)"/>
+    <text x="20" y="32" class="detail-title">Model and prompt comparison profiles</text>
+    <line x1="20" y1="45" x2="800" y2="45" stroke="#238253" stroke-opacity="0.3"/>
+    <rect x="20" y="60" width="245" height="98" rx="5" fill="#e8f7ef" stroke="#238253"/>
+    <text x="34" y="83" class="detail-heading">Current baseline</text>
+    <text x="34" y="105" class="detail-copy"><tspan x="34">Extraction: GPT-5.6 Luna, low reasoning</tspan><tspan x="34" dy="18">Prompts: GLB V1 Standard</tspan><tspan x="34" dy="18">Audit: GPT-5.6 Sol, low reasoning</tspan></text>
+    <rect x="285" y="60" width="245" height="98" rx="5" fill="#e9f2ff" stroke="#2563a6"/>
+    <text x="299" y="83" class="detail-heading">Sol-only V1 test</text>
+    <text x="299" y="105" class="detail-copy"><tspan x="299">Extraction: GPT-5.6 Sol, low reasoning</tspan><tspan x="299" dy="18">Prompts: GLB V1 Standard</tspan><tspan x="299" dy="18">Semantic audit: disabled</tspan></text>
+    <rect x="550" y="60" width="250" height="98" rx="5" fill="#fff3d8" stroke="#b7791f"/>
+    <text x="564" y="83" class="detail-heading">Sol-only V2 test</text>
+    <text x="564" y="105" class="detail-copy"><tspan x="564">Extraction: GPT-5.6 Sol, low reasoning</tspan><tspan x="564" dy="18">Prompts: GLB V2 Simplified</tspan><tspan x="564" dy="18">Semantic audit: disabled</tspan></text>
+  </g>
+
+  <g transform="translate(890 830)">
+    <rect width="862" height="180" rx="7" fill="#ffffff" stroke="#287b83" stroke-width="2" filter="url(#shadow)"/>
+    <text x="20" y="32" class="detail-title">Execution telemetry and diagnostics</text>
+    <line x1="20" y1="45" x2="842" y2="45" stroke="#287b83" stroke-opacity="0.3"/>
+    <text x="20" y="70" class="detail-heading">Per-batch telemetry</text>
+    <text x="20" y="91" class="detail-copy"><tspan x="20">Start/end and duration</tspan><tspan x="20" dy="17">Input/output/total tokens</tspan><tspan x="20" dy="17">Extraction, retry, audit times</tspan><tspan x="20" dy="17">Rows, retries, and errors</tspan></text>
+    <line x1="275" y1="60" x2="275" y2="160" stroke="#287b83" stroke-opacity="0.25"/>
+    <text x="295" y="70" class="detail-heading">Concurrency and latency</text>
+    <text x="295" y="91" class="detail-copy"><tspan x="295">Queued/started/finished timeline</tspan><tspan x="295" dy="17">Configured and observed peak</tspan><tspan x="295" dy="17">Time to first provisional row</tspan><tspan x="295" dy="17">Total wall-clock latency</tspan></text>
+    <line x1="570" y1="60" x2="570" y2="160" stroke="#287b83" stroke-opacity="0.25"/>
+    <text x="590" y="70" class="detail-heading">Pipeline, cost, and traceability</text>
+    <text x="590" y="91" class="detail-copy"><tspan x="590">Slicing, LLM, parsing, validation, alignment</tspan><tspan x="590" dy="17">Estimated cost from configured rates</tspan><tspan x="590" dy="17">Model, reasoning, prompt and catalog version</tspan><tspan x="590" dy="17">Agent version, container tag, image trace</tspan></text>
+  </g>
+
+  <g transform="translate(48 1040)">
+    <rect width="440" height="135" rx="7" fill="#f1f3f5" stroke="#5f6875" stroke-width="2" stroke-dasharray="7 4"/>
+    <text x="20" y="34" class="footer-title">Offline golden dataset</text>
+    <text x="20" y="62" class="footer-copy"><tspan x="20">Scores factual accuracy, completeness, and alignment.</tspan><tspan x="20" dy="20">Evaluation-only; never supplied as runtime model input.</tspan></text>
+  </g>
+  <path d="M 488 1108 L 625 1108" class="flow"/>
+  <g transform="translate(630 1040)">
+    <rect width="530" height="135" rx="7" fill="#fff3d8" stroke="#b7791f" stroke-width="2"/>
+    <text x="20" y="34" class="footer-title">Controlled comparison</text>
+    <text x="20" y="62" class="footer-copy"><tspan x="20">Run identical source documents and settings across model</tspan><tspan x="20" dy="20">and prompt profiles. Evaluate quality first, followed by</tspan><tspan x="20" dy="20">processing time, tokens, and estimated cost.</tspan></text>
+  </g>
+  <path d="M 1160 1108 L 1297 1108" class="flow"/>
+  <g transform="translate(1302 1040)">
+    <rect width="450" height="135" rx="7" fill="#e9f7f8" stroke="#287b83" stroke-width="2"/>
+    <text x="20" y="34" class="footer-title">Evidence-based decision</text>
+    <text x="20" y="62" class="footer-copy"><tspan x="20">Promote the profile that meets the agreed factual-quality</tspan><tspan x="20" dy="20">threshold with the best operational characteristics.</tspan></text>
+  </g>
+
+  <text x="900" y="1215" text-anchor="middle" class="node-copy">Deterministic validation remains active when semantic auditing is disabled. Cost values are estimates based on configured pricing rates.</text>
+</svg>

@@ -11,6 +11,15 @@ from datetime import datetime, timezone
 from typing import Any
 
 from src.config import settings
+from src.cost_model import estimate_model_cost_usd, estimate_pipeline_cost_usd
+from src.fact_inventory import (
+    FactInventory,
+    FactInventoryResult,
+    build_fact_inventory,
+    can_compact_topic_slice,
+    compact_topic_slice,
+    select_rows_for_semantic_audit,
+)
 from src.models import (
     BatchTelemetry,
     ConcurrencyEvent,
@@ -75,7 +84,30 @@ def _utc_timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _validation_policy_error(review_required: int, policy: str) -> str | None:
+    """Return a pipeline-level error only when strict validation is requested."""
+    if policy == "strict" and review_required:
+        return f"Strict validation requires review of {review_required} rows"
+    return None
+
+
 def _batch_telemetry(result: TopicResult) -> BatchTelemetry:
+    audit_model = settings.semantic_audit_model or settings.azure_ai_model_deployment_name
+    estimated_cost = estimate_pipeline_cost_usd(
+        [
+            (
+                settings.azure_ai_model_deployment_name,
+                result.extraction_input_tokens + result.retry_input_tokens,
+                result.extraction_output_tokens + result.retry_output_tokens,
+            ),
+            (
+                audit_model,
+                result.semantic_audit_input_tokens,
+                result.semantic_audit_output_tokens,
+            ),
+        ],
+        settings.model_pricing_json,
+    )
     return BatchTelemetry(
         topic=result.topic_name,
         batch_index=result.batch_index,
@@ -100,6 +132,9 @@ def _batch_telemetry(result: TopicResult) -> BatchTelemetry:
         retry_output_tokens=result.retry_output_tokens,
         audit_input_tokens=result.semantic_audit_input_tokens,
         audit_output_tokens=result.semantic_audit_output_tokens,
+        audit_skipped_rows=result.semantic_audit_skipped_rows,
+        evidence_compacted=result.fact_inventory_used,
+        estimated_cost_usd=estimated_cost,
         rows_returned=len(result.rows),
         error=result.error,
     )
@@ -113,10 +148,14 @@ def _is_reasoning_model(model: str) -> bool:
     )
 
 
-def _model_request_parameters(model: str) -> dict:
+def _model_request_parameters(model: str, reasoning_effort: str | None = None) -> dict:
     """Return only parameters supported by the selected model family."""
     if _is_reasoning_model(model):
-        return {"reasoning": {"effort": settings.llm_reasoning_effort}}
+        return {
+            "reasoning": {
+                "effort": reasoning_effort or settings.llm_reasoning_effort
+            }
+        }
 
     parameters: dict = {"temperature": settings.llm_temperature}
     if settings.llm_top_p is not None:
@@ -174,13 +213,19 @@ async def _process_single_topic(
     topic_slice: TopicSlice,
     model: str,
     country: str,
+    fact_inventory: FactInventory | None = None,
 ) -> TopicResult:
     """Process one topic batch and retry any keys omitted by the model."""
     start = time.perf_counter()
     started_at = _utc_timestamp()
     topic_name = topic_slice.topic_name
+    processing_slice = topic_slice
+    fact_inventory_used = False
+    if fact_inventory and can_compact_topic_slice(topic_slice, fact_inventory):
+        processing_slice = compact_topic_slice(topic_slice, fact_inventory)
+        fact_inventory_used = True
 
-    initial_result = await _call_topic_batch(client, topic_slice, model, country)
+    initial_result = await _call_topic_batch(client, processing_slice, model, country)
     if initial_result.error:
         return initial_result
 
@@ -219,7 +264,9 @@ async def _process_single_topic(
             topic_slice.batch_index,
             topic_slice.batch_count,
         )
-        retry_slice = topic_slice.model_copy(update={"datapoints": missing_datapoints})
+        retry_slice = processing_slice.model_copy(
+            update={"datapoints": missing_datapoints}
+        )
         retry_result = await _call_topic_batch(client, retry_slice, model, country)
         retry_tokens = retry_result.token_usage
         retry_input_tokens = retry_result.input_tokens
@@ -255,19 +302,51 @@ async def _process_single_topic(
         )
 
     audit_result = None
+    semantic_audit_skipped_rows = 0
     if settings.enable_semantic_audit and combined_rows:
+        audit_rows = combined_rows
+        if (
+            settings.enable_targeted_semantic_audit
+            and fact_inventory_used
+            and fact_inventory is not None
+        ):
+            audit_rows = select_rows_for_semantic_audit(
+                combined_rows, topic_slice, fact_inventory
+            )
+            semantic_audit_skipped_rows = len(combined_rows) - len(audit_rows)
         audit_model = settings.semantic_audit_model or model
-        audit_result = await audit_topic_rows(
-            client,
-            topic_slice,
-            combined_rows,
-            audit_model,
-            _model_request_parameters(audit_model),
-            settings.semantic_audit_max_tokens,
-        )
-        combined_rows = audit_result.rows
-        if audit_result.error:
-            logger.error("Semantic audit failed for %s: %s", topic_name, audit_result.error)
+        if audit_rows:
+            audit_keys = {row.comparison_key for row in audit_rows}
+            audit_slice = topic_slice.model_copy(update={
+                "datapoints": [
+                    item for item in topic_slice.datapoints
+                    if item.comparison_key in audit_keys
+                ]
+            })
+            if fact_inventory_used and fact_inventory is not None:
+                audit_slice = compact_topic_slice(audit_slice, fact_inventory)
+            audit_result = await audit_topic_rows(
+                client,
+                audit_slice,
+                audit_rows,
+                audit_model,
+                _model_request_parameters(
+                    audit_model,
+                    settings.semantic_audit_reasoning_effort,
+                ),
+                settings.semantic_audit_max_tokens,
+            )
+            audited_by_key = {
+                row.comparison_key: row for row in audit_result.rows
+            }
+            combined_rows = [
+                audited_by_key.get(row.comparison_key, row)
+                for row in combined_rows
+            ]
+            if audit_result.error:
+                logger.error(
+                    "Semantic audit failed for %s: %s", topic_name, audit_result.error
+                )
 
     ended_at = _utc_timestamp()
     return TopicResult(
@@ -323,6 +402,8 @@ async def _process_single_topic(
         semantic_audit_input_tokens=(audit_result.input_tokens if audit_result else 0),
         semantic_audit_output_tokens=(audit_result.output_tokens if audit_result else 0),
         semantic_audit_time_ms=audit_result.processing_time_ms if audit_result else 0,
+        semantic_audit_skipped_rows=semantic_audit_skipped_rows,
+        fact_inventory_used=fact_inventory_used,
     )
 
 
@@ -471,6 +552,51 @@ async def run_benefits_review(
             error="No topic slices could be generated from the input data.",
         )
 
+    llm_started = time.perf_counter()
+    fact_inventory_results: dict[str, FactInventoryResult] = {}
+    fact_inventory_wall_ms = 0
+    inventory_model = ""
+    if settings.enable_fact_inventory:
+        inventory_started = time.perf_counter()
+        slices_by_topic: dict[str, list[TopicSlice]] = {}
+        for topic_slice in slices:
+            if topic_slice.batch_count > 1:
+                slices_by_topic.setdefault(topic_slice.topic_name, []).append(topic_slice)
+        inventory_topics: list[TopicSlice] = []
+        for topic_slices in slices_by_topic.values():
+            first_slice = topic_slices[0]
+            inventory_topics.append(first_slice.model_copy(update={
+                "datapoints": [
+                    datapoint
+                    for item in topic_slices
+                    for datapoint in item.datapoints
+                ],
+                "batch_index": 1,
+                "batch_count": 1,
+            }))
+        inventory_model = (
+            settings.fact_inventory_model
+            or settings.semantic_audit_model
+            or model_name
+        )
+        inventory_outputs = await asyncio.gather(*[
+            build_fact_inventory(
+                client,
+                topic_slice,
+                inventory_model,
+                _model_request_parameters(inventory_model),
+                settings.fact_inventory_max_tokens,
+            )
+            for topic_slice in inventory_topics
+        ])
+        fact_inventory_results = {
+            topic_slice.topic_name: result
+            for topic_slice, result in zip(inventory_topics, inventory_outputs)
+        }
+        fact_inventory_wall_ms = int(
+            (time.perf_counter() - inventory_started) * 1000
+        )
+
     # Step 2: Process all bounded topic batches in parallel.
     semaphore = asyncio.Semaphore(settings.max_concurrent_topics)
     concurrency_lock = asyncio.Lock()
@@ -502,7 +628,16 @@ async def run_benefits_review(
                 await record_concurrency("started", topic_slice, active_batches)
             try:
                 result = await _process_single_topic(
-                    client, topic_slice, model_name, request.country
+                    client,
+                    topic_slice,
+                    model_name,
+                    request.country,
+                    fact_inventory=(
+                        fact_inventory_results[topic_slice.topic_name].inventory
+                        if topic_slice.topic_name in fact_inventory_results
+                        and not fact_inventory_results[topic_slice.topic_name].error
+                        else None
+                    ),
                 )
             finally:
                 async with concurrency_lock:
@@ -528,7 +663,6 @@ async def run_benefits_review(
                 })
         return result
 
-    llm_started = time.perf_counter()
     tasks = [process_bounded(topic_slice) for topic_slice in slices]
     results: list[TopicResult] = await asyncio.gather(*tasks)
 
@@ -553,7 +687,9 @@ async def run_benefits_review(
     # Step 3: Aggregate
     aggregation_started = time.perf_counter()
     all_rows: list[ReportRow] = []
-    total_tokens = 0
+    total_tokens = sum(
+        result.total_tokens for result in fact_inventory_results.values()
+    )
     per_topic_timing: dict[str, int] = {}
     errors: list[str] = []
 
@@ -640,11 +776,64 @@ async def run_benefits_review(
     from src.config import settings as cfg
     catalog_version = getattr(cfg, "catalog_version", "")
 
+    validation_policy_error = _validation_policy_error(
+        review_required_count,
+        settings.validation_failure_policy,
+    )
+    if validation_policy_error:
+        errors.append(validation_policy_error)
     status = "completed" if not errors else "partial"
     final_aggregation_ms = int(
         (time.perf_counter() - final_aggregation_started) * 1000
     )
     elapsed_ms = int((time.perf_counter() - start) * 1000)
+    audit_model_name = settings.semantic_audit_model or model_name
+    extraction_input_tokens = sum(
+        result.extraction_input_tokens + result.retry_input_tokens
+        for result in results
+    )
+    extraction_output_tokens = sum(
+        result.extraction_output_tokens + result.retry_output_tokens
+        for result in results
+    )
+    audit_input_tokens = sum(
+        result.semantic_audit_input_tokens for result in results
+    )
+    audit_output_tokens = sum(
+        result.semantic_audit_output_tokens for result in results
+    )
+    inventory_input_tokens = sum(
+        result.input_tokens for result in fact_inventory_results.values()
+    )
+    inventory_output_tokens = sum(
+        result.output_tokens for result in fact_inventory_results.values()
+    )
+    extraction_cost = estimate_model_cost_usd(
+        model_name,
+        extraction_input_tokens,
+        extraction_output_tokens,
+        settings.model_pricing_json,
+    )
+    audit_cost = estimate_model_cost_usd(
+        audit_model_name,
+        audit_input_tokens,
+        audit_output_tokens,
+        settings.model_pricing_json,
+    )
+    inventory_cost = estimate_model_cost_usd(
+        inventory_model,
+        inventory_input_tokens,
+        inventory_output_tokens,
+        settings.model_pricing_json,
+    )
+    total_estimated_cost = estimate_pipeline_cost_usd(
+        [
+            (model_name, extraction_input_tokens, extraction_output_tokens),
+            (audit_model_name, audit_input_tokens, audit_output_tokens),
+            (inventory_model, inventory_input_tokens, inventory_output_tokens),
+        ],
+        settings.model_pricing_json,
+    )
 
     return InvocationResponse(
         request_id=request.request_id,
@@ -661,6 +850,11 @@ async def run_benefits_review(
         metadata=ReportMetadata(
             processing_time_ms=elapsed_ms,
             total_tokens=total_tokens,
+            estimated_cost_usd=total_estimated_cost,
+            extraction_estimated_cost_usd=extraction_cost,
+            semantic_audit_estimated_cost_usd=audit_cost,
+            fact_inventory_estimated_cost_usd=inventory_cost,
+            pricing_source=settings.pricing_source,
             topics_processed=len(per_topic_timing),
             model=model_name,
             temperature=(
@@ -697,6 +891,11 @@ async def run_benefits_review(
             configured_max_concurrency=settings.max_concurrent_topics,
             phase_timings=PhaseTimings(
                 slicing_ms=slicing_ms,
+                fact_inventory_wall_ms=fact_inventory_wall_ms,
+                fact_inventory_cumulative_ms=sum(
+                    result.processing_time_ms
+                    for result in fact_inventory_results.values()
+                ),
                 llm_processing_wall_ms=llm_processing_wall_ms,
                 parsing_cumulative_ms=sum(result.parsing_time_ms for result in results),
                 batch_validation_cumulative_ms=sum(
@@ -712,6 +911,56 @@ async def run_benefits_review(
             ),
             time_to_first_row_ms=time_to_first_row_ms,
             streamed_rows=streamed_rows,
+            fact_inventory_topics=len(fact_inventory_results),
+            fact_inventory_model=inventory_model,
+            fact_inventory_facts=sum(
+                len(result.inventory.facts)
+                for result in fact_inventory_results.values()
+            ),
+            fact_inventory_unsupported_facts=sum(
+                result.inventory.unsupported_facts
+                for result in fact_inventory_results.values()
+            ),
+            fact_inventory_input_tokens=sum(
+                result.input_tokens for result in fact_inventory_results.values()
+            ),
+            fact_inventory_output_tokens=sum(
+                result.output_tokens for result in fact_inventory_results.values()
+            ),
+            fact_inventory_total_tokens=sum(
+                result.total_tokens for result in fact_inventory_results.values()
+            ),
+            fact_inventory_time_ms=sum(
+                result.processing_time_ms
+                for result in fact_inventory_results.values()
+            ),
+            compacted_batches=sum(result.fact_inventory_used for result in results),
+            full_context_fallback_batches=(
+                sum(
+                    result.batch_count > 1 and not result.fact_inventory_used
+                    for result in results
+                )
+                if settings.enable_fact_inventory else 0
+            ),
+            semantic_audit_skipped_rows=sum(
+                result.semantic_audit_skipped_rows for result in results
+            ),
+            targeted_semantic_audit_enabled=(
+                settings.enable_targeted_semantic_audit
+            ),
+            catalog_mode=settings.catalog_mode,
+            max_datapoints_per_batch=settings.max_datapoints_per_batch,
+            semantic_audit_enabled=settings.enable_semantic_audit,
+            semantic_audit_model=(
+                audit_model_name if settings.enable_semantic_audit else ""
+            ),
+            semantic_audit_reasoning_effort=(
+                settings.semantic_audit_reasoning_effort
+                if settings.enable_semantic_audit
+                and _is_reasoning_model(audit_model_name)
+                else None
+            ),
+            validation_failure_policy=settings.validation_failure_policy,
             agent_version=cfg.agent_version,
             container_tag=cfg.container_tag,
             prompt_version=cfg.prompt_version,

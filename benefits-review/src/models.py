@@ -147,6 +147,8 @@ class TopicResult(BaseModel):
     semantic_audit_input_tokens: int = 0
     semantic_audit_output_tokens: int = 0
     semantic_audit_time_ms: int = 0
+    semantic_audit_skipped_rows: int = 0
+    fact_inventory_used: bool = False
 
 
 class BatchTelemetry(BaseModel):
@@ -175,6 +177,9 @@ class BatchTelemetry(BaseModel):
     retry_output_tokens: int = 0
     audit_input_tokens: int = 0
     audit_output_tokens: int = 0
+    audit_skipped_rows: int = 0
+    evidence_compacted: bool = False
+    estimated_cost_usd: float | None = None
     rows_returned: int = 0
     error: str | None = None
 
@@ -194,6 +199,8 @@ class PhaseTimings(BaseModel):
     """Wall and cumulative timing for pipeline phases."""
 
     slicing_ms: int = 0
+    fact_inventory_wall_ms: int = 0
+    fact_inventory_cumulative_ms: int = 0
     llm_processing_wall_ms: int = 0
     parsing_cumulative_ms: int = 0
     batch_validation_cumulative_ms: int = 0
@@ -248,6 +255,11 @@ class ReportData(BaseModel):
 class ReportMetadata(BaseModel):
     processing_time_ms: int = 0
     total_tokens: int = 0
+    estimated_cost_usd: float | None = None
+    extraction_estimated_cost_usd: float | None = None
+    semantic_audit_estimated_cost_usd: float | None = None
+    fact_inventory_estimated_cost_usd: float | None = None
+    pricing_source: str = ""
     topics_processed: int = 0
     model: str = ""
     temperature: float | None = None
@@ -273,6 +285,24 @@ class ReportMetadata(BaseModel):
     phase_timings: PhaseTimings = Field(default_factory=PhaseTimings)
     time_to_first_row_ms: int | None = None
     streamed_rows: int = 0
+    fact_inventory_topics: int = 0
+    fact_inventory_model: str = ""
+    fact_inventory_facts: int = 0
+    fact_inventory_unsupported_facts: int = 0
+    fact_inventory_input_tokens: int = 0
+    fact_inventory_output_tokens: int = 0
+    fact_inventory_total_tokens: int = 0
+    fact_inventory_time_ms: int = 0
+    compacted_batches: int = 0
+    full_context_fallback_batches: int = 0
+    semantic_audit_skipped_rows: int = 0
+    targeted_semantic_audit_enabled: bool = False
+    catalog_mode: str = "standard"
+    max_datapoints_per_batch: int = 15
+    semantic_audit_enabled: bool = False
+    semantic_audit_model: str = ""
+    semantic_audit_reasoning_effort: str | None = None
+    validation_failure_policy: str = "review"
     # Deployment traceability
     agent_version: str = ""
     container_tag: str = ""

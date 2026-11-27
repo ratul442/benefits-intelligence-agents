@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import re
 
+from src.config import settings
 from src.models import DatapointEntry, TopicSlice
-
-MAX_DATAPOINTS_PER_BATCH = 15
 
 # Canonical topic names used for matching
 TOPICS = [
@@ -90,12 +89,17 @@ def slice_payloads(
     company_md: str,
     market_md: str,
     catalog: list[DatapointEntry],
+    max_datapoints_per_batch: int | None = None,
 ) -> list[TopicSlice]:
     """Partition company/market payloads and catalog entries by benefit topic.
 
     Returns bounded internal batches for each topic that has catalog datapoints.
     Every batch receives the complete Company and Market sections for its topic.
     """
+    batch_size = max_datapoints_per_batch or settings.max_datapoints_per_batch
+    if batch_size < 1:
+        raise ValueError("max_datapoints_per_batch must be at least 1")
+
     company_sections = _split_markdown_by_h2(company_md)
     market_sections = _split_markdown_by_h2(market_md)
 
@@ -120,10 +124,10 @@ def slice_payloads(
             continue
 
         batch_count = (
-            len(datapoints) + MAX_DATAPOINTS_PER_BATCH - 1
-        ) // MAX_DATAPOINTS_PER_BATCH
+            len(datapoints) + batch_size - 1
+        ) // batch_size
         for batch_index, start in enumerate(
-            range(0, len(datapoints), MAX_DATAPOINTS_PER_BATCH),
+            range(0, len(datapoints), batch_size),
             start=1,
         ):
             slices.append(
@@ -131,7 +135,7 @@ def slice_payloads(
                     topic_name=topic,
                     company_slice=company_slice,
                     market_slice=market_slice,
-                    datapoints=datapoints[start:start + MAX_DATAPOINTS_PER_BATCH],
+                    datapoints=datapoints[start:start + batch_size],
                     batch_index=batch_index,
                     batch_count=batch_count,
                 )

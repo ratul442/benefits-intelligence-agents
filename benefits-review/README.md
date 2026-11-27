@@ -27,6 +27,10 @@ Copy-Item .env.example .env
 
 No real Azure identifiers are included in this sample. Hosted deployments can inject `FOUNDRY_PROJECT_ENDPOINT`, `AZURE_AI_MODEL_DEPLOYMENT_NAME`, and observability settings through the platform.
 
+See [`CONFIGURATION_GUIDE.md`](CONFIGURATION_GUIDE.md) for the handoff-ready
+configuration matrix, Standard/Simplified catalog selection, validation policy,
+benchmark profiles, diagnostics, and cost estimation.
+
 ## Run locally
 
 Install dependencies, then run the local smoke test:
@@ -48,6 +52,23 @@ Full invocations return an SSE stream with these event types:
 - `done` contains the authoritative final report and invocation metadata.
 
 Final metadata includes every batch profile, the observed concurrency timeline and peak, configured concurrency, phase timings, time to first provisional row, and streamed-row count. Cumulative parsing, validation, and audit timings may overlap and must not be interpreted as wall-clock duration; `processing_time_ms` and `phase_timings.llm_processing_wall_ms` provide wall-clock measurements.
+
+## Fact inventory and targeted auditing
+
+The optional v4.3 optimization builds one quote-backed fact inventory for each multi-batch topic, then reuses only facts mapped to the current batch. Compaction requires verified Company and Market mappings for every requested datapoint whenever both source sections are present. An incomplete or failed inventory automatically retains full topic context and full semantic auditing.
+
+When targeted auditing is enabled, rows with missing mappings, uncovered facts, compound measures, conditional statistics, shared limits, uncertain values, or existing review status continue to receive semantic review. Simple rows are skipped only when their mapped facts are materially represented in the extracted value.
+
+Enable an A/B run with:
+
+```text
+ENABLE_FACT_INVENTORY=true
+FACT_INVENTORY_MODEL=gpt-5.6-sol
+FACT_INVENTORY_MAX_TOKENS=16384
+ENABLE_TARGETED_SEMANTIC_AUDIT=true
+```
+
+Invocation metadata reports inventory tokens and timing, accepted and unsupported facts, compacted and fallback batches, and skipped audit rows. Compare total tokens, latency, and golden-dataset completeness with v4.2 before adopting the optimization as the default.
 
 ## Deploy to Microsoft Foundry
 

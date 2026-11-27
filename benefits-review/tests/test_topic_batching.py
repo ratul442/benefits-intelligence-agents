@@ -4,14 +4,18 @@ import asyncio
 import json
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
+from src.config import settings
+from src.fact_inventory import apply_fact_inventory
 from src.models import DatapointEntry, InvocationRequest, TopicSlice
 from src.orchestrator import (
     _model_request_parameters,
     _process_single_topic,
+    _validation_policy_error,
     run_benefits_review,
 )
-from src.topic_slicer import MAX_DATAPOINTS_PER_BATCH, slice_payloads
+from src.topic_slicer import slice_payloads
 
 
 def _datapoint(index: int) -> DatapointEntry:
@@ -44,6 +48,69 @@ def _response_rows(keys: list[str]):
     )
 
 
+def _response_inventory(keys: list[str]):
+    facts = []
+    for key in keys:
+        facts.extend([
+            {
+                "fact_id": f"company-{key}",
+                "source": "company",
+                "kind": "scalar",
+                "statement": "Company fact",
+                "evidence_quote": "Complete company section",
+                "comparison_keys": [key],
+            },
+            {
+                "fact_id": f"market-{key}",
+                "source": "market",
+                "kind": "scalar",
+                "statement": "Market fact",
+                "evidence_quote": "Complete market section",
+                "comparison_keys": [key],
+            },
+        ])
+    return SimpleNamespace(
+        output_text=json.dumps({"facts": facts}),
+        usage=SimpleNamespace(
+            input_tokens=70,
+            output_tokens=30,
+            total_tokens=100,
+        ),
+    )
+
+
+def _response_audits(keys: list[str]):
+    checks = [
+        "company_prompt_complete",
+        "market_prompt_complete",
+        "additional_comments_checked",
+        "conditional_denominators_checked",
+        "multiple_measures_checked",
+        "shared_limits_checked",
+    ]
+    audits = [
+        {
+            "comparison_key": key,
+            "status": "complete",
+            "company_provision": "Company fact",
+            "market_practice": "Market fact",
+            "missing_facts": [],
+            "company_evidence_quotes": [],
+            "market_evidence_quotes": [],
+            "completed_checks": checks,
+        }
+        for key in keys
+    ]
+    return SimpleNamespace(
+        output_text=json.dumps({"audits": audits}),
+        usage=SimpleNamespace(
+            input_tokens=70,
+            output_tokens=30,
+            total_tokens=100,
+        ),
+    )
+
+
 class _Responses:
     def __init__(self, outputs, delay=0):
         self.outputs = iter(outputs)
@@ -66,7 +133,6 @@ class TopicBatchingTests(unittest.TestCase):
 
         slices = slice_payloads(company, market, catalog)
 
-        self.assertEqual(MAX_DATAPOINTS_PER_BATCH, 15)
         self.assertEqual([len(item.datapoints) for item in slices], [15, 15, 15, 2])
         self.assertEqual([item.batch_index for item in slices], [1, 2, 3, 4])
         self.assertTrue(all(item.batch_count == 4 for item in slices))
@@ -76,6 +142,19 @@ class TopicBatchingTests(unittest.TestCase):
             [dp.comparison_key for item in slices for dp in item.datapoints],
             [dp.comparison_key for dp in catalog],
         )
+
+    def test_batch_size_can_be_configured(self):
+        catalog = [_datapoint(index) for index in range(12)]
+
+        slices = slice_payloads(
+            "## Healthcare\n\nCompany evidence",
+            "## Healthcare\n\nMarket evidence",
+            catalog,
+            max_datapoints_per_batch=5,
+        )
+
+        self.assertEqual([len(item.datapoints) for item in slices], [5, 5, 2])
+        self.assertTrue(all(item.batch_count == 3 for item in slices))
 
     def test_gpt5_terra_uses_reasoning_without_sampling_parameters(self):
         parameters = _model_request_parameters("gpt-5.6-terra")
@@ -89,6 +168,15 @@ class TopicBatchingTests(unittest.TestCase):
 
         self.assertEqual(parameters["temperature"], 0.0)
         self.assertNotIn("reasoning", parameters)
+
+    def test_audit_reasoning_can_differ_from_extraction(self):
+        parameters = _model_request_parameters("gpt-5.6-sol", "medium")
+
+        self.assertEqual(parameters, {"reasoning": {"effort": "medium"}})
+
+    def test_strict_validation_escalates_review_rows(self):
+        self.assertIsNotNone(_validation_policy_error(2, "strict"))
+        self.assertIsNone(_validation_policy_error(2, "review"))
 
 
 class TopicRetryTests(unittest.IsolatedAsyncioTestCase):
@@ -182,6 +270,125 @@ class TopicRetryTests(unittest.IsolatedAsyncioTestCase):
             {event.event for event in response.metadata.concurrency_timeline},
             {"queued", "started", "finished"},
         )
+
+    async def test_fact_inventory_compacts_batches_and_skips_simple_audits(self):
+        datapoints = [_datapoint(index) for index in range(16)]
+        keys = [item.comparison_key for item in datapoints]
+        responses = _Responses([
+            _response_inventory(keys),
+            _response_rows(keys[:15]),
+            _response_rows(keys[15:]),
+        ])
+        client = SimpleNamespace(responses=responses)
+        request = InvocationRequest(
+            request_id="fact-inventory-test",
+            country="SGP",
+            company_payload="## Healthcare\n\nComplete company section",
+            market_payload="## Healthcare\n\nComplete market section",
+            datapoints_catalog=datapoints,
+        )
+
+        with (
+            patch.object(settings, "enable_fact_inventory", True),
+            patch.object(settings, "enable_semantic_audit", True),
+            patch.object(settings, "enable_targeted_semantic_audit", True),
+            patch.object(settings, "fact_inventory_model", "test-model"),
+            patch.object(settings, "semantic_audit_model", "test-model"),
+        ):
+            response = await run_benefits_review(
+                request,
+                client,
+                model="test-model",
+            )
+
+        self.assertEqual(response.status, "completed")
+        self.assertEqual(len(responses.calls), 3)
+        self.assertEqual(response.metadata.total_tokens, 300)
+        self.assertEqual(response.metadata.fact_inventory_topics, 1)
+        self.assertEqual(response.metadata.fact_inventory_facts, 32)
+        self.assertEqual(response.metadata.fact_inventory_total_tokens, 100)
+        self.assertEqual(response.metadata.compacted_batches, 2)
+        self.assertEqual(response.metadata.full_context_fallback_batches, 0)
+        self.assertEqual(response.metadata.semantic_audit_skipped_rows, 16)
+        self.assertEqual(response.metadata.semantically_audited_rows, 0)
+        self.assertTrue(all(
+            "QUOTE-BACKED FACT INVENTORY" in call["input"][0]["content"]
+            for call in responses.calls[1:]
+        ))
+
+    async def test_targeted_audit_keeps_complex_row_and_merges_subset(self):
+        datapoints = [
+            _datapoint(0),
+            _datapoint(1).model_copy(update={
+                "company_prompt": "Preserve the conditional denominator."
+            }),
+        ]
+        topic_slice = TopicSlice(
+            topic_name="Healthcare",
+            company_slice="## Healthcare\n\nComplete company section",
+            market_slice="## Healthcare\n\nComplete market section",
+            datapoints=datapoints,
+        )
+        inventory = apply_fact_inventory(topic_slice, [
+            {
+                "fact_id": "company-simple",
+                "source": "company",
+                "kind": "scalar",
+                "statement": "Simple fact.",
+                "evidence_quote": "Complete company section",
+                "comparison_keys": ["health_0"],
+            },
+            {
+                "fact_id": "market-simple",
+                "source": "market",
+                "kind": "scalar",
+                "statement": "Market fact",
+                "evidence_quote": "Complete market section",
+                "comparison_keys": ["health_0"],
+            },
+            {
+                "fact_id": "company-conditional",
+                "source": "company",
+                "kind": "scalar",
+                "statement": "Company fact",
+                "evidence_quote": "Complete company section",
+                "comparison_keys": ["health_1"],
+            },
+            {
+                "fact_id": "market-conditional",
+                "source": "market",
+                "kind": "conditional_statistic",
+                "statement": "Conditional fact.",
+                "evidence_quote": "Complete market section",
+                "comparison_keys": ["health_1"],
+            },
+        ])
+        responses = _Responses([
+            _response_rows(["health_0", "health_1"]),
+            _response_audits(["health_1"]),
+        ])
+        client = SimpleNamespace(responses=responses)
+
+        with (
+            patch.object(settings, "enable_semantic_audit", True),
+            patch.object(settings, "enable_targeted_semantic_audit", True),
+            patch.object(settings, "semantic_audit_model", "test-model"),
+        ):
+            result = await _process_single_topic(
+                client,
+                topic_slice,
+                "test-model",
+                "SGP",
+                fact_inventory=inventory,
+            )
+
+        self.assertEqual(len(responses.calls), 2)
+        self.assertEqual(result.semantically_audited_rows, 1)
+        self.assertEqual(result.semantic_audit_skipped_rows, 1)
+        self.assertEqual(len(result.rows), 2)
+        audit_input = responses.calls[1]["input"][0]["content"]
+        self.assertIn("health_1", audit_input)
+        self.assertNotIn('"comparison_key": "health_0"', audit_input)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, StreamingResponse
 
 from azure.ai.agentserver.invocations import InvocationAgentServerHost
+from src.catalog_loader import load_catalog
+from src.config import settings as _settings
 
 # Instrument OpenAI SDK to emit GenAI spans (picked up by agent-framework-foundry-hosting exporter)
 from opentelemetry.instrumentation.openai_v2 import OpenAIInstrumentor
@@ -40,38 +42,32 @@ _catalog_version = ""
 
 
 def _load_catalog():
-    """Load the hardened catalog from file at startup."""
+    """Load exactly the configured Standard or Simplified catalog."""
     global _catalog_data, _catalog_version
     if _catalog_data is not None:
         return
 
-    catalog_paths = [
-        os.path.join(os.path.dirname(__file__), "..", "data", "catalog", "datapoints_catalog.json"),
-        "/app/data/catalog/datapoints_catalog.json",  # Docker container path
-    ]
-
-    for path in catalog_paths:
-        if os.path.isfile(path):
-            with open(path) as f:
-                raw = json.load(f)
-            # Handle wrapped format (with metadata) or flat array
-            if isinstance(raw, dict) and "items" in raw:
-                _catalog_data = raw["items"]
-                _catalog_version = raw.get("catalog_version", "")
-            elif isinstance(raw, list):
-                _catalog_data = raw
-                _catalog_version = "legacy-flat"
-            logger.info("Loaded catalog: %d items, version=%s", len(_catalog_data), _catalog_version)
-            return
-
-    logger.warning("Catalog file not found — will require catalog in request payload")
-    _catalog_data = []
+    try:
+        _catalog_data, _catalog_version, source_path = load_catalog(
+            _settings.catalog_mode,
+            _settings.catalog_path,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        logger.error("Configured catalog could not be loaded: %s", exc)
+        _catalog_data = []
+        return
+    logger.info(
+        "Loaded %s catalog: %d items, version=%s, path=%s",
+        _settings.catalog_mode,
+        len(_catalog_data),
+        _catalog_version,
+        source_path,
+    )
 
 
 _load_catalog()
 
 # Push catalog version into settings for downstream use
-from src.config import settings as _settings
 _settings.catalog_version = _catalog_version
 
 # --- Lazy initialization (deferred to first request) ---
